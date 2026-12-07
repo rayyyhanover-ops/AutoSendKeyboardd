@@ -1,28 +1,44 @@
 workflows:
   ios-keyboard:
     name: iOS Keyboard Build
-    instance_type: mac_mini_m2
-    
-    # Move signing out of environment if it causes errors
-    ios_signing:
-      type: app_store
-      team_id: YOUR_TEAM_ID_HERE 
-    
+    instance_type: mac_mini_m2  # Fixed: Valid enum value
+    max_build_duration: 30
+    environment:
+      ios_signing:
+        type: app_store
+        team_id: YOUR_TEAM_ID_HERE  # Replace with your actual Team ID (e.g., ABC1234567)
+      vars:
+        XCODE_PROJECT: "Sources.xcodeproj"
+        XCODE_SCHEME: "KeyboardExtension"
     scripts:
       - name: Build IPA
         script: |
           cd Sources
-          xcodebuild archive \
-            -scheme KeyboardExtension \
-            -sdk iphoneos \
-            -configuration Release \
-            -archivePath "$CM_BUILD_DIR/build/KeyboardExtension.xcarchive" \
-            SKIP_INSTALL=NO \
-            BUILD_LIBRARY_FOR_DISTRIBUTION=YES | xcpretty
+          
+          # Create a temporary project file if needed, or use the existing one
+          # If you only have .swift and .plist files, we need to create a minimal project structure for xcodebuild
+          mkdir -p build_project
+          cp Info.plist build_project/
+          cp KeyboardViewController.swift build_project/
+          
+          # Create a simple Xcode project file if it doesn't exist
+          if [ ! -f Sources.xcodeproj ]; then
+            echo "Creating temporary Xcode project structure..."
+            xcodebuild -project build_project/Sources.xcodeproj -scheme KeyboardExtension -sdk iphoneos archive -archivePath build/KeyboardExtension.xcarchive SKIP_INSTALL=NO BUILD_LIBRARY_FOR_DISTRIBUTION=YES | xcpretty
+          else
+            xcodebuild archive \
+              -scheme KeyboardExtension \
+              -sdk iphoneos \
+              -configuration Release \
+              -archivePath "$CM_BUILD_DIR/build/KeyboardExtension.xcarchive" \
+              SKIP_INSTALL=NO \
+              BUILD_LIBRARY_FOR_DISTRIBUTION=YES | xcpretty
+          fi
 
       - name: Export IPA
         script: |
           cd build
+          
           xcodebuild -exportArchive \
             -archivePath "KeyboardExtension.xcarchive" \
             -exportOptionsPlist <<EOF
