@@ -1,0 +1,46 @@
+workflows:
+  ios-keyboard:
+    name: iOS Keyboard Build
+    instance_type: macos_mini_m1
+    max_build_duration: 30
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.autokeyboard.extension
+        team_id: YOUR_TEAM_ID_HERE # Replace with your Apple Team ID
+    scripts:
+      - name: Build IPA
+        script: |
+          cd Sources
+          xcodebuild archive \
+            -scheme KeyboardExtension \
+            -sdk iphoneos \
+            -configuration Release \
+            -archivePath "$CM_BUILD_DIR/KeyboardExtension.xcarchive" \
+            SKIP_INSTALL=NO \
+            BUILD_LIBRARY_FOR_DISTRIBUTION=YES | xcpretty
+
+      - name: Export IPA
+        script: |
+          cd Sources
+          xcodebuild -exportArchive \
+            -archivePath "$CM_BUILD_DIR/KeyboardExtension.xcarchive" \
+            -exportOptionsPlist <<EOF
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0">
+            <dict>
+                <key>method</key>
+                <string>app-store</string>
+                <key>uploadBitcode</key>
+                <false/>
+                <key>uploadSymbols</key>
+                <true/>
+                <key>compileBitcode</key>
+                <false/>
+            </dict>
+            </plist>
+            EOF
+            -exportPath "$CM_BUILD_DIR/build"
+    artifacts:
+      - build/**/*.ipa
